@@ -1,5 +1,8 @@
 export const APP_NAME = 'Zavarovalnica Horica';
 
+/** File types DocumentService accepts (PDF, JPEG, PNG, plain text). */
+export const ACCEPTED_FILES = '.jpg,.jpeg,.png,.pdf,.txt';
+
 /** Auto-approval limits from the project plan. They may change during development. */
 export const AUTO_APPROVE = { maxAmount: 300, maxRisk: 0.2 };
 

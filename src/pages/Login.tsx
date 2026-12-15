@@ -84,9 +84,9 @@ export function Login() {
         </p>
       </form>
 
-      {settings.useMockApi && (
+      {settings.showDemoAccounts && (
         <aside className="card demo">
-          <strong>Demo accounts</strong> (mock mode only, fictional people)
+          <strong>Demo accounts</strong> ({settings.useMockApi ? 'mock mode' : 'local test setup'}, fictional people)
           <p className="muted">
             Password for every account: <code>{DEMO_PASSWORD}</code>. Click a name to fill in the form.
           </p>

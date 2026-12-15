@@ -132,7 +132,9 @@ export class MockApi implements Api {
     return wait(this.view(claim), LATENCY_MS * 3);
   }
 
-  async addDocuments(claimId: string, names: string[]) {
+  /** Mock mode keeps only the file names. */
+  async addDocuments(claimId: string, files: File[]) {
+    const names = files.map((f) => f.name);
     const me = this.me();
     const claim = this.find(claimId);
     if (!me) return fail(401, 'Not signed in.');

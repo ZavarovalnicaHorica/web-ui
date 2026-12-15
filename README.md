@@ -91,17 +91,19 @@ argument). The UI then sends the token as `Authorization: Bearer <token>` to the
 | POST | `/api/auth/register` | auth-service: `{ email, password }` → `201` new user, `409` email taken, `400` invalid field |
 | POST | `/api/auth/login` | auth-service: `{ email, password }` → `{ accessToken, tokenType, expiresIn }` |
 | GET | `/api/auth/me` | auth-service: the signed-in user `{ id, email, role, createdAt }` |
+| GET | `/api/auth/users?role=staff` | auth-service: employees, for assigning reviews (staff only) |
 | GET | `/api/policies` | PolicyService |
 | GET | `/api/claims`, `/api/claims/:id` | ClaimsService |
-| POST | `/api/claims` | ClaimsService |
+| POST | `/api/claims` | ClaimsService: the claim with the file names |
 | GET | `/api/claims/history` | ClaimsService |
-| POST | `/api/documents/:claimId` | DocumentService |
-| GET | `/api/documents/:claimId/:name` | DocumentService |
-| GET | `/api/users?role=staff` | Keycloak / user directory |
-| PUT | `/api/reviews/:claimId/assignment` | ReviewService |
-| POST | `/api/reviews/:claimId/decision` | ReviewService |
+| POST | `/api/documents/upload` | DocumentService: one file (`multipart/form-data`: `claimId`, `file`) |
+| GET | `/api/documents/claim/:claimId`, `/api/documents/:id` | DocumentService: list and download (with the token) |
+| GET | `/api/reviews?claimId=…` | ReviewService: review tasks, shown as the claim's assignment |
+| POST | `/api/reviews/:taskId/assign` | ReviewService: `{ assigneeId, assigneeName, note }` |
+| POST | `/api/reviews/:taskId/decision` | ReviewService: `{ decision: Approved \| Rejected \| NeedsMoreInfo, reason }` |
 
-Request and response shapes are in [`src/core/models.ts`](src/core/models.ts).
+Request and response shapes are in [`src/core/models.ts`](src/core/models.ts) and [`src/core/api.ts`](src/core/api.ts).
+The claim status changes a moment after a decision or an upload (Kafka), so the UI reads the claim again until it does.
 
 ## Docker
 
