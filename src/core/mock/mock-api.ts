@@ -133,7 +133,7 @@ export class MockApi implements Api {
   }
 
   /** Mock mode keeps only the file names. */
-  async addDocuments(claimId: string, files: File[]) {
+  async addDocuments(claimId: string, files: File[]): Promise<Claim> {
     const names = files.map((f) => f.name);
     const me = this.me();
     const claim = this.find(claimId);
