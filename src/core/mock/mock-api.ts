@@ -120,7 +120,7 @@ export class MockApi implements Api {
     return claim ? wait(this.view(claim)) : fail(404, `Claim ${id} not found.`);
   }
 
-  async submitClaim(input: NewClaim, files?: File[]): Promise<Claim> {
+  async submitClaim(input: NewClaim): Promise<Claim> {
     const me = this.me();
     if (!me || me.role !== 'CUSTOMER') return fail(403, 'Only customers can submit claims.');
     const policy = POLICIES.find((p) => p.number === input.policyNumber && p.holderId === me.id);
