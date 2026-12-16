@@ -39,7 +39,7 @@ export interface Api {
   listPolicies(): Promise<Policy[]>;
   listClaims(): Promise<Claim[]>;
   getClaim(id: string): Promise<Claim>;
-  submitClaim(claim: NewClaim): Promise<Claim>;
+  submitClaim(claim: NewClaim, files?: File[]): Promise<Claim>;
   addDocuments(claimId: string, files: File[]): Promise<Claim>;
 
   /** Staff only. */
@@ -97,8 +97,12 @@ export class HttpApi implements Api {
   getClaim(id: string) {
     return this.request<Claim>('GET', `/claims/${id}`);
   }
-  submitClaim(claim: NewClaim) {
-    return this.request<Claim>('POST', '/claims', claim);
+  async submitClaim(claim: NewClaim, files?: File[]): Promise<Claim> {
+    const created = await this.request<Claim>('POST', '/claims', claim);
+    if (files?.length) {
+      return this.addDocuments(created.id, files);
+    }
+    return created;
   }
   
   async addDocuments(claimId: string, files: File[]): Promise<Claim> {
