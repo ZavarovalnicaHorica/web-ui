@@ -129,8 +129,9 @@ export class HttpApi implements Api {
 
   return this.getClaim(claimId);
   }
-  listStaff() {
-    return this.request<User[]>('GET', '/users?role=staff');
+  async listStaff(): Promise<User[]> {
+    const users = await this.request<AuthUserResponse[]>('GET', '/auth/users?role=staff');
+    return users.map(userFromAuth);
   }
   assignReview(claimId: string, input: AssignInput) {
     return this.request<Claim>('PUT', `/reviews/${claimId}/assignment`, input);
