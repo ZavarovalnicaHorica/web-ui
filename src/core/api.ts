@@ -1,4 +1,5 @@
 import {
+  isStaff,
   userFromAuth,
   type AssignInput,
   type AuditEntry,
@@ -25,6 +26,34 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+interface ReviewTaskSummary {
+  id: string;
+  claimId: string;
+  status: string;
+  assignedTo?: string | null;
+  assignedAt?: string | null;
+  assignedBy?: string | null;
+  assignmentNote?: string | null;
+  updatedAt: string;
+}
+
+interface ReviewPagedResult {
+  items: ReviewTaskSummary[];
+}
+
+function mergeAssignment(claim: Claim, task?: ReviewTaskSummary): Claim {
+  if (!task?.assignedTo) return claim;
+  return {
+    ...claim,
+    assignment: {
+      assigneeId: task.assignedTo,
+      assignedById: task.assignedBy ?? task.assignedTo,
+      assignedAt: task.assignedAt ?? task.updatedAt,
+      note: task.assignmentNote ?? '',
+    },
+  };
 }
 
 /**
@@ -54,6 +83,71 @@ export interface Api {
 
 /** Calls the services through the API Gateway. */
 export class HttpApi implements Api {
+
+  async listClaims(): Promise<Claim[]> {
+    const claims = await this.request<Claim[]>('GET', '/claims');
+    if (!isStaff(getSession()?.user)) return claims;
+
+    const reviews = await this.request<ReviewPagedResult>('GET', '/reviews?pageSize=100').catch(() => null);
+    if (!reviews) return claims;
+
+    const byClaim = new Map<string, ReviewTaskSummary>();
+    for (const r of reviews.items) {
+      if (!byClaim.has(r.claimId) && r.status.toUpperCase() !== 'COMPLETED') {
+        byClaim.set(r.claimId, r);
+      }
+    }
+    return claims.map((c) => mergeAssignment(c, byClaim.get(c.id)));
+  }
+
+  async getClaim(id: string): Promise<Claim> {
+    const claim = await this.request<Claim>('GET', `/claims/${id}`);
+    if (!isStaff(getSession()?.user)) return claim;
+
+    const reviews = await this.request<ReviewPagedResult>(
+      'GET',
+      `/reviews?claimId=${encodeURIComponent(id)}&pageSize=20`,
+    ).catch(() => null);
+    const open = reviews?.items.find((r) => r.status.toUpperCase() !== 'COMPLETED');
+    return mergeAssignment(claim, open);
+  }
+
+  private async findOpenReviewId(claimId: string): Promise<string> {
+    const reviews = await this.request<ReviewPagedResult>(
+      'GET',
+      `/reviews?claimId=${encodeURIComponent(claimId)}&pageSize=20`,
+    );
+    const open = reviews.items.find((r) => r.status.toUpperCase() !== 'COMPLETED') ?? reviews.items[0];
+    if (!open) {
+      throw new ApiError(404, `No open review task found for ${claimId}.`);
+    }
+    return open.id;
+  }
+
+  async assignReview(claimId: string, input: AssignInput): Promise<Claim> {
+    const reviewId = await this.findOpenReviewId(claimId);
+    const staff = await this.listStaff().catch(() => []);
+    const assignee = staff.find((u) => u.id === input.assigneeId);
+
+    await this.request('POST', `/reviews/${reviewId}/assign`, {
+      assigneeId: input.assigneeId,
+      assigneeName: assignee?.name ?? assignee?.email,
+      note: input.note,
+    });
+    return this.getClaim(claimId);
+  }
+
+  async submitReview(claimId: string, input: ReviewInput): Promise<Claim> {
+    const reviewId = await this.findOpenReviewId(claimId);
+    const decision = input.decision === 'NEEDS_INFO' ? 'NEEDS_MORE_INFO' : input.decision;
+
+    await this.request('POST', `/reviews/${reviewId}/decision`, {
+      decision,
+      reason: input.comment,
+    });
+    return this.getClaim(claimId);
+  }
+
   private async request<T>(method: string, path: string, body?: unknown, token = getSession()?.token): Promise<T> {
     const res = await fetch(`${settings.apiUrl}${path}`, {
       method,
@@ -91,12 +185,12 @@ export class HttpApi implements Api {
   listPolicies() {
     return this.request<Policy[]>('GET', '/policies');
   }
-  listClaims() {
-    return this.request<Claim[]>('GET', '/claims');
-  }
-  getClaim(id: string) {
-    return this.request<Claim>('GET', `/claims/${id}`);
-  }
+  // listClaims() {
+  //   return this.request<Claim[]>('GET', '/claims');
+  // }
+  // getClaim(id: string) {
+  //   return this.request<Claim>('GET', `/claims/${id}`);
+  // }
   async submitClaim(claim: NewClaim, files?: File[]): Promise<Claim> {
     const created = await this.request<Claim>('POST', '/claims', claim);
     if (files?.length) {
@@ -133,12 +227,12 @@ export class HttpApi implements Api {
     const users = await this.request<AuthUserResponse[]>('GET', '/auth/users?role=staff');
     return users.map(userFromAuth);
   }
-  assignReview(claimId: string, input: AssignInput) {
-    return this.request<Claim>('PUT', `/reviews/${claimId}/assignment`, input);
-  }
-  submitReview(claimId: string, input: ReviewInput) {
-    return this.request<Claim>('POST', `/reviews/${claimId}/decision`, input);
-  }
+  // assignReview(claimId: string, input: AssignInput) {
+  //   return this.request<Claim>('PUT', `/reviews/${claimId}/assignment`, input);
+  // }
+  // submitReview(claimId: string, input: ReviewInput) {
+  //   return this.request<Claim>('POST', `/reviews/${claimId}/decision`, input);
+  // }
   listHistory() {
     return this.request<AuditEntry[]>('GET', '/claims/history');
   }
